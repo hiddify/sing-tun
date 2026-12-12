@@ -44,6 +44,7 @@ type NativeTun struct {
 	inet6Address        [16]byte
 	routes              []darwinRoute
 	sendMsgX            bool
+	systemDNS           *hDarwinSystemDNS //H
 }
 
 type darwinRoute struct {
@@ -166,7 +167,11 @@ func (t *NativeTun) Start() error {
 		return nil
 	}
 	t.options.InterfaceMonitor.RegisterMyInterface(t.options.Name)
-	return t.setRoutes()
+	err := t.setRoutes() //H
+	if err != nil {      //H
+		return err //H
+	} //H
+	return t.hSetSystemDNS() //H
 }
 
 func (t *NativeTun) Close() error {
@@ -179,7 +184,7 @@ func (t *NativeTun) Close() error {
 	}
 	defer flushDNSCache()
 	t.stopFd.Stop()
-	err := E.Errors(t.unsetRoutes(), t.tunFile.Close())
+	err := E.Errors(t.hUnsetSystemDNS(), t.unsetRoutes(), t.tunFile.Close()) //H
 	t.closePollers()
 	t.stopFd.Close()
 	return err
