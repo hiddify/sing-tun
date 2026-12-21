@@ -215,5 +215,5 @@ func (o *Options) BuildAutoRouteRanges(underNetworkExtension bool) ([]netip.Pref
 			routeRanges = append(routeRanges, resultSet.Prefixes()...)
 		}
 	}
-	return routeRanges, nil
+	return hWithOwnPrefixes(routeRanges, o, runtime.GOOS == "darwin" && !underNetworkExtension), nil //H
 }
