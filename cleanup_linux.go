@@ -12,18 +12,12 @@ import (
 // host's traffic going to a TUN and a listener that are gone: the host has no network until a TUN
 // starts again. The TUN device itself goes with the process.
 //
-// Only the fields that name these are read: IPRoute2RuleIndex, IPRoute2AutoRedirectFallbackRuleIndex,
-// AutoRedirectMarkMode and the auto_redirect input, output and reset marks, from which the mark of
-// the TPROXY rule is worked out as the TUN did; tableName is the auto_redirect table's name.
+// Only the fields that name these are read: IPRoute2TableIndex, IPRoute2RuleIndex and
+// IPRoute2AutoRedirectFallbackRuleIndex (0 for the default), AutoRedirectMarkMode and the
+// auto_redirect input, output and reset marks, from which the mark of the TPROXY rule is worked out
+// as the TUN did; tableName is the auto_redirect table's name.
 func CleanupLeftovers(options Options, tableName string) {
-	if options.IPRoute2RuleIndex == 0 {
-		options.IPRoute2RuleIndex = DefaultIPRoute2RuleIndex
-	}
-	if options.IPRoute2AutoRedirectFallbackRuleIndex == 0 {
-		options.IPRoute2AutoRedirectFallbackRuleIndex = DefaultIPRoute2AutoRedirectFallbackRuleIndex
-	}
-	options.AutoRoute = true
-	options.FileDescriptor = 0
+	options = leftoverOptions(options)
 	_ = (&NativeTun{options: options}).unsetRules()
 	if !options.AutoRedirectMarkMode || tableName == "" {
 		return
@@ -43,4 +37,21 @@ func CleanupLeftovers(options Options, tableName string) {
 		_ = nft.CloseLasting()
 	}
 	redirect.cleanupIPTables()
+}
+
+// leftoverOptions fills in the defaults of the options that name what the TUN set up.
+func leftoverOptions(options Options) Options {
+	// unsetRules takes the fallback rule for the TUN's own only when it looks up the TUN's table
+	if options.IPRoute2TableIndex == 0 {
+		options.IPRoute2TableIndex = DefaultIPRoute2TableIndex
+	}
+	if options.IPRoute2RuleIndex == 0 {
+		options.IPRoute2RuleIndex = DefaultIPRoute2RuleIndex
+	}
+	if options.IPRoute2AutoRedirectFallbackRuleIndex == 0 {
+		options.IPRoute2AutoRedirectFallbackRuleIndex = DefaultIPRoute2AutoRedirectFallbackRuleIndex
+	}
+	options.AutoRoute = true
+	options.FileDescriptor = 0
+	return options
 }
