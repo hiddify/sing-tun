@@ -12,6 +12,22 @@ import (
 // dynamic store the way a Network Extension does with NEDNSSettings and matchDomains [""]:
 // a service DNS entry whose empty supplemental match domain makes it answer every domain.
 
+// DarwinDNSAddress is the DNS server the system is given on macOS outside a Network Extension:
+// dns_address when it is set, else the TUN's own IPv4 address. The next address, which
+// DNSServerAddress gives, is reached through an ordinary route, and another VPN can take it even
+// when it is as specific as the TUN's own prefix: with Cisco Secure Client connected, the route
+// of 172.19.0.0/28 pointed to its interface, and every DNS query timed out (hiddify-app #3033).
+// The TUN's own address is the interface's point-to-point destination (updateAddresses sets
+// Dstaddr to it), so its host route comes with the interface. IPv6 addresses get no Dstaddr, so
+// no IPv6 server is given: the IPv4 one answers AAAA queries too. A TUN without IPv4 keeps
+// DNSServerAddress.
+func (o *Options) DarwinDNSAddress() ([]netip.Addr, error) {
+	if len(o.DNSAddress) > 0 || len(o.Inet4Address) == 0 {
+		return o.DNSServerAddress()
+	}
+	return []netip.Addr{o.Inet4Address[0].Addr()}, nil
+}
+
 // hDarwinDNSKey is the dynamic store key of the TUN's DNS entry.
 func hDarwinDNSKey(interfaceName string) string {
 	return "State:/Network/Service/sing-tun-" + interfaceName + "/DNS"

@@ -24,7 +24,7 @@ func (t *NativeTun) hSetSystemDNS() error {
 	if t.options.FileDescriptor != 0 || !t.options.AutoRoute || t.options.DNSModeOrDefault() == DNSModeDisabled {
 		return nil
 	}
-	servers, err := t.options.DNSServerAddress()
+	servers, err := t.options.DarwinDNSAddress()
 	if err != nil {
 		return err
 	}

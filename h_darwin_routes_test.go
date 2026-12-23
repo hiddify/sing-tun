@@ -36,7 +36,7 @@ func longestMatch(routes []netip.Prefix, addr netip.Addr) (netip.Prefix, bool) {
 	return best, found
 }
 
-// The system resolver hSetSystemDNS registers (the TUN's next address) must have a TUN route
+// The TUN's next address, a DNS server it hijacks, must have a TUN route
 // more specific than another VPN's split-tunnel route such as 172.16.0.0/12 (hiddify-app #2988).
 func TestH_DarwinRoutesCoverTunDNS(t *testing.T) {
 	for _, exclude := range [][]string{nil, {"172.16.0.0/12", "fc00::/7"}} {

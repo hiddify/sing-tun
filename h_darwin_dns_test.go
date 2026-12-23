@@ -51,8 +51,26 @@ func TestH_DarwinDNSServers(t *testing.T) {
 	if options.DNSModeOrDefault() == DNSModeDisabled {
 		t.Fatal("auto_route without dns_mode must hijack")
 	}
-	servers, err := options.DNSServerAddress()
-	if err != nil || len(servers) != 1 || servers[0] != netip.MustParseAddr("172.19.0.2") {
-		t.Fatalf("servers = %v, %v", servers, err)
+}
+
+// The system resolver is the TUN's own IPv4 address, whose route another VPN does not take
+// (hiddify-app #3033), unless dns_address names another one or the TUN has no IPv4.
+func TestH_DarwinDNSAddress(t *testing.T) {
+	inet4 := []netip.Prefix{netip.MustParsePrefix("172.19.0.1/28")}
+	inet6 := []netip.Prefix{netip.MustParsePrefix("fdfe:dcba:9876::1/126")}
+	for _, test := range []struct {
+		name    string
+		options Options
+		want    string
+	}{
+		{"dual stack", Options{Inet4Address: inet4, Inet6Address: inet6}, "172.19.0.1"},
+		{"IPv4 only", Options{Inet4Address: inet4}, "172.19.0.1"},
+		{"IPv6 only", Options{Inet6Address: inet6}, "fdfe:dcba:9876::2"},
+		{"dns_address", Options{Inet4Address: inet4, Inet6Address: inet6, DNSAddress: []netip.Addr{netip.MustParseAddr("10.1.1.1")}}, "10.1.1.1"},
+	} {
+		servers, err := test.options.DarwinDNSAddress()
+		if err != nil || len(servers) != 1 || servers[0] != netip.MustParseAddr(test.want) {
+			t.Errorf("%s: servers = %v, %v, want %s", test.name, servers, err, test.want)
+		}
 	}
 }
