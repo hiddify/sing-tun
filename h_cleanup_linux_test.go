@@ -19,12 +19,22 @@ func TestH_CleanupLeftoversRemovesEveryRule(t *testing.T) {
 	if os.Getuid() != 0 {
 		t.Skip("needs root")
 	}
-	// a network namespace of its own; the thread stays locked, so it ends with the test
+	// a network namespace of its own. The thread goes back: it may be the main one, which does not end with the
+	// test, and /proc/net is that thread's for the whole process
 	runtime.LockOSThread()
-	err := unix.Unshare(unix.CLONE_NEWNET)
+	namespace, err := os.Open("/proc/thread-self/ns/net")
+	require.NoError(t, err)
+	defer namespace.Close()
+	err = unix.Unshare(unix.CLONE_NEWNET)
 	if err != nil {
+		runtime.UnlockOSThread()
 		t.Skip("needs a network namespace: ", err)
 	}
+	defer func() {
+		if unix.Setns(int(namespace.Fd()), unix.CLONE_NEWNET) == nil {
+			runtime.UnlockOSThread()
+		}
+	}()
 	other := netlink.NewRule()
 	other.Family = unix.AF_INET
 	other.Priority = DefaultIPRoute2AutoRedirectFallbackRuleIndex
