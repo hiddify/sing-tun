@@ -5,6 +5,7 @@ import (
 	"hash/maphash"
 	"math"
 	"net"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -170,6 +171,12 @@ func (e *goEngine) handleTCPSyn(parsed *forwardPacket) {
 
 func (c *GoConn) initializeMSS() {
 	mss := c.engine.platformIO.pathMTU(c.peer.Addr) - goNetworkHeaderLength(c.ipVersion) - header.TCPMinimumSize
+	if runtime.GOOS == "darwin" && c.ipVersion == 6 {
+		// XNU in6_pseudo adds htonl(protocol + length) to the sum of 16 address
+		// words in a uint32 before folding. 0xf1ff is the first value that can
+		// overflow that addition and make the kernel reject a valid checksum.
+		mss = min(mss, 0xf1fe-int(header.TCPProtocolNumber)-header.TCPMinimumSize)
+	}
 	c.localMSS = uint16(min(max(mss, header.TCPMinimumSendMSS), header.TCPMaximumMSS))
 }
 
@@ -751,6 +758,7 @@ func (e *goEngine) acceptFin(conn *GoConn) {
 	switch conn.state {
 	case goTCPEstablished:
 		conn.state = goTCPCloseWait
+		e.handleKeepaliveUpdate(conn)
 	case goTCPFinWait1:
 		if conn.finAcked {
 			conn.state = goTCPFinWait2
@@ -1511,7 +1519,7 @@ func (e *goEngine) armKeepalive(conn *GoConn) {
 	conn.access.Lock()
 	userClosed := conn.userClosed
 	enabled := conn.keepaliveEnabled
-	idleThreshold := conn.keepaliveIdle
+	idleThreshold := conn.keepaliveIdleTime()
 	conn.access.Unlock()
 	switch {
 	case conn.state == goTCPFinWait2 && userClosed:
@@ -1528,7 +1536,7 @@ func (e *goEngine) expireKeepalive(conn *GoConn, now int64) {
 	conn.access.Lock()
 	userClosed := conn.userClosed
 	enabled := conn.keepaliveEnabled
-	idleThreshold := conn.keepaliveIdle
+	idleThreshold := conn.keepaliveIdleTime()
 	interval := conn.keepaliveInterval
 	count := conn.keepaliveCount
 	conn.access.Unlock()
