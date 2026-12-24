@@ -3,17 +3,20 @@ package tun
 import "testing"
 
 type hTestRoom struct {
-	most   uint64
-	closed int
+	most    uint64
+	closed  int
+	arrived uint64
+	waits   func() uint64
 }
 
 func (r *hTestRoom) Grow(_, from, to uint64) uint64 { return max(from, min(to, r.most)) }
+func (r *hTestRoom) Arrived(n uint64)               { r.arrived += n }
 func (r *hTestRoom) Close()                         { r.closed++ }
 
 func TestH_ReceiveRoom(t *testing.T) {
 	var rooms []*hTestRoom
-	HNewReceiveRoom = func() HReceiveRoom {
-		rooms = append(rooms, &hTestRoom{most: 256 << 10})
+	HNewReceiveRoom = func(waits func() uint64) HReceiveRoom {
+		rooms = append(rooms, &hTestRoom{most: 256 << 10, waits: waits})
 		return rooms[len(rooms)-1]
 	}
 	defer func() { HNewReceiveRoom = nil }()
@@ -37,6 +40,18 @@ func TestH_ReceiveRoom(t *testing.T) {
 	if len(rooms) != 2 {
 		t.Fatalf("%d rooms for one connection", len(rooms)-1)
 	}
+	// it knows what comes when the window can not grow, and what waits when nothing comes
+	conn.receiveCapacity = 256 << 10
+	engine := &goEngine{}
+	for range 10 {
+		conn.receiveNext += 32 << 10
+		conn.receiveAvailable.Add(32 << 10)
+		engine.moderateReceiveCapacity(conn)
+	}
+	conn.consumedTail.Add(20 << 10)
+	if rooms[1].arrived != 320<<10 || rooms[1].waits() != 300<<10 {
+		t.Fatalf("%d arrived, %d wait", rooms[1].arrived, rooms[1].waits())
+	}
 	conn.hCloseRoom()
 	conn.dead = true
 	if conn.hCapacity(1<<20) != 1<<20 || len(rooms) != 2 || rooms[1].closed != 1 {
@@ -48,7 +63,7 @@ func TestH_ReceiveRoom(t *testing.T) {
 	if conn.hCapacity(8<<20) != 8<<20 || len(rooms) != 2 {
 		t.Fatal("a local connection is limited")
 	}
-	HNewReceiveRoom = func() HReceiveRoom { return nil }
+	HNewReceiveRoom = func(func() uint64) HReceiveRoom { return nil }
 	large := &Go{}
 	if large.hOverTunnel(); large.hTunnel {
 		t.Fatal("limited with memory enough")

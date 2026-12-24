@@ -856,6 +856,7 @@ func (e *goEngine) measureReceiveRoundTrip(conn *GoConn) {
 }
 
 func (e *goEngine) moderateReceiveCapacity(conn *GoConn) {
+	conn.hArrived() //H
 	if conn.receiveRoundTrip == 0 {
 		return
 	}

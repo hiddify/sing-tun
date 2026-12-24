@@ -79,6 +79,7 @@ type GoConn struct {
 	receiveSpaceStamp     int64
 	receiveChain          goSlabChain
 	hRoom                 HReceiveRoom //H: nil without, see h_receive_room.go; the engine's
+	hTold                 uint64       //H: of receiveNext, what hRoom knows
 	oooRanges             *goRangeSet
 	dsackStart            uint64
 	dsackEnd              uint64
