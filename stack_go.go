@@ -40,6 +40,7 @@ type Go struct {
 	validateChecksum       bool
 	forwardMulticast       bool
 	profile                goProfile
+	hTunnel                bool //H: its connections go to a tunnel's server, see h_receive_room.go
 }
 
 func NewGo(options StackOptions) (*Go, error) {
@@ -96,6 +97,7 @@ func NewGo(options StackOptions) (*Go, error) {
 	switch device := options.Tun.(type) {
 	case *MemoryTun:
 		stack.validateChecksum = true
+		stack.hOverTunnel() //H
 		stack.queueFactory = func(current *Go) ([]goPlatformIO, error) {
 			return []goPlatformIO{&goMemoryIO{
 				goLinkIO: goLinkIO{stack: current},
