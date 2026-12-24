@@ -862,6 +862,9 @@ func (e *goEngine) moderateReceiveCapacity(conn *GoConn) {
 	conn.receiveSpaceCopied = copied
 	conn.receiveSpaceStamp = now
 	capacity := min(max(2*max(copied, previous), conn.receiveCapacity), e.receiveCapacityLimit(conn))
+	if capacity > conn.receiveCapacity { //H
+		capacity = conn.hCapacity(capacity) //H
+	} //H
 	if capacity == conn.receiveCapacity {
 		return
 	}
@@ -1369,6 +1372,7 @@ func (e *goEngine) detachConn(conn *GoConn, err error, class uint8) {
 		}
 	}
 	close(conn.closeSignal)
+	conn.hCloseRoom() //H
 	conn.retransmitDeadline = 0
 	conn.probeDeadline = 0
 	conn.persistDeadline = 0
