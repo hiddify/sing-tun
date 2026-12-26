@@ -40,7 +40,8 @@ type Go struct {
 	validateChecksum       bool
 	forwardMulticast       bool
 	profile                goProfile
-	hTunnel                bool //H: its connections go to a tunnel's server, see h_receive_room.go
+	hCongestion            func(peer netip.Addr) string //H: see h_congestion.go
+	hTunnel                bool                         //H: its connections go to a tunnel's server, see h_receive_room.go
 }
 
 func NewGo(options StackOptions) (*Go, error) {
@@ -50,6 +51,7 @@ func NewGo(options StackOptions) (*Go, error) {
 	}
 	stack := &Go{
 		congestion:           congestion,
+		hCongestion:          options.HTCPCongestion, //H
 		queueFactory:         newGoPlatformQueues,
 		ctx:                  options.Context,
 		tun:                  options.Tun,

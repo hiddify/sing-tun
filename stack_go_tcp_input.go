@@ -191,7 +191,7 @@ func (e *goEngine) initializeSession(conn *GoConn, now int64, peerWindow, peerMS
 	conn.lastAckSent = 1
 	conn.lastActivity = now
 	conn.publishedEdge = 1 + conn.receiveCapacity
-	conn.initCongestionControl(e.stack.congestion)
+	conn.initCongestionControl(e.stack.hCongestionFor(conn.peer.Addr)) //H
 	conn.retransmitTimeout = goRTOInitialMicros
 	conn.peerWindow = uint64(peerWindow)
 	conn.maxPeerWindow = conn.peerWindow

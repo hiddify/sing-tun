@@ -52,6 +52,7 @@ type StackOptions struct {
 	MemoryPressure         func() MemoryPressure
 	BufferProfile          BufferProfile
 	TCPCongestionControl   string
+	HTCPCongestion         func(peer netip.Addr) string //H: chooses it for each connection, see h_congestion.go
 }
 
 func NewStack(
